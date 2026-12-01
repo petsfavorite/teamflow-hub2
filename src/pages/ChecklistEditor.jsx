@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ArrowLeft, Plus, Trash2, GripVertical, Save, Loader2, Clock } from 'lucide-react';
+import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { toast } from "sonner";
 
 export default function ChecklistEditor() {
@@ -109,6 +110,16 @@ export default function ChecklistEditor() {
       ...prev,
       items: prev.items.filter((_, i) => i !== index).map((item, i) => ({ ...item, order: i }))
     }));
+  };
+
+  const onDragEnd = (result) => {
+    if (!result.destination || result.destination.index === result.source.index) return;
+    setForm(prev => {
+      const items = Array.from(prev.items);
+      const [moved] = items.splice(result.source.index, 1);
+      items.splice(result.destination.index, 0, moved);
+      return { ...prev, items: items.map((item, i) => ({ ...item, order: i })) };
+    });
   };
 
   const handleSave = () => {
@@ -404,34 +415,49 @@ export default function ChecklistEditor() {
                 <Plus className="w-3 h-3" /> Add Item
               </Button>
             </div>
-            {form.items.map((item, i) => (
-              <div key={i} className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <GripVertical className="w-4 h-4 text-slate-300 flex-shrink-0" />
-                  <span className="text-xs text-slate-400 w-6">{i + 1}.</span>
-                  <Input
-                    value={item.label}
-                    onChange={e => updateItem(i, 'label', e.target.value)}
-                    placeholder="Item description"
-                    className="flex-1"
-                  />
-                  <Button type="button" variant="ghost" size="icon" onClick={() => removeItem(i)}>
-                    <Trash2 className="w-4 h-4 text-red-400" />
-                  </Button>
-                </div>
-                <div className="ml-10">
-                  <Select value={item.sop_id || ''} onValueChange={v => updateItem(i, 'sop_id', v || undefined)}>
-                    <SelectTrigger className="text-xs"><SelectValue placeholder="Attach SOP (optional)" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={null}>No SOP</SelectItem>
-                      {sops.map(sop => (
-                        <SelectItem key={sop.id} value={sop.id}>{sop.title}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            ))}
+            <DragDropContext onDragEnd={onDragEnd}>
+              <Droppable droppableId="checklist-items">
+                {(provided) => (
+                  <div ref={provided.innerRef} {...provided.droppableProps}>
+                    {form.items.map((item, i) => (
+                      <Draggable key={i} draggableId={`item-${i}`} index={i}>
+                        {(prov) => (
+                          <div ref={prov.innerRef} {...prov.draggableProps} className="space-y-2 mb-3">
+                            <div className="flex items-center gap-2">
+                              <span {...prov.dragHandleProps} className="cursor-grab active:cursor-grabbing flex-shrink-0">
+                                <GripVertical className="w-4 h-4 text-slate-400 hover:text-slate-600" />
+                              </span>
+                              <span className="text-xs text-slate-400 w-6">{i + 1}.</span>
+                              <Input
+                                value={item.label}
+                                onChange={e => updateItem(i, 'label', e.target.value)}
+                                placeholder="Item description"
+                                className="flex-1"
+                              />
+                              <Button type="button" variant="ghost" size="icon" onClick={() => removeItem(i)}>
+                                <Trash2 className="w-4 h-4 text-red-400" />
+                              </Button>
+                            </div>
+                            <div className="ml-10">
+                              <Select value={item.sop_id || ''} onValueChange={v => updateItem(i, 'sop_id', v || undefined)}>
+                                <SelectTrigger className="text-xs"><SelectValue placeholder="Attach SOP (optional)" /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value={null}>No SOP</SelectItem>
+                                  {sops.map(sop => (
+                                    <SelectItem key={sop.id} value={sop.id}>{sop.title}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          </div>
+                        )}
+                      </Draggable>
+                    ))}
+                    {provided.placeholder}
+                  </div>
+                )}
+              </Droppable>
+            </DragDropContext>
             {form.items.length === 0 && (
               <p className="text-sm text-slate-400 text-center py-4">No items yet. Click "Add Item" to start.</p>
             )}
