@@ -498,27 +498,34 @@ export default function VisitPanel({ pet, visit, onUpdateVisit, onClose, onCheck
         const initials = currentUser?.initials || getUserDisplayName(currentUser).split(' ').filter(Boolean).map(n => n[0]).join('').toUpperCase() || '?';
         const timestamp = moment().format('h:mm A');
         const taskLabel = task.type === 'Medication' ? task.medication_name : task.type;
+        const isPlaySession = task.type === 'Play Session';
 
-        // Log cancellation to care log
+        // Log cancellation + reason to the summary (care_log)
         const careLog = [...(visit.care_log || []), {
             time: timestamp,
             date: today,
-            activity: `${taskLabel} — Not Done`,
+            activity: `${taskLabel} — ${isPlaySession ? 'Cancelled' : 'Not Done'}`,
             notes: cancelTaskNote.trim(),
             staff: initials
         }];
 
-        // Mark task as cancelled by removing it from scheduled_tasks (day-specific) or flagging it
-        const updatedTasks = [...visit.scheduled_tasks];
-        updatedTasks[taskIndex] = {
-            ...updatedTasks[taskIndex],
-            completed: true,
-            cancelled: true,
-            completed_at: timestamp,
-            completed_by: initials,
-            completed_date: today,
-            cancel_note: cancelTaskNote.trim()
-        };
+        let updatedTasks;
+        if (isPlaySession) {
+            // Play sessions: remove entirely — never mark them complete
+            updatedTasks = visit.scheduled_tasks.filter((_, i) => i !== taskIndex);
+        } else {
+            // Other tasks: keep in list, flagged cancelled
+            updatedTasks = [...visit.scheduled_tasks];
+            updatedTasks[taskIndex] = {
+                ...updatedTasks[taskIndex],
+                completed: true,
+                cancelled: true,
+                completed_at: timestamp,
+                completed_by: initials,
+                completed_date: today,
+                cancel_note: cancelTaskNote.trim()
+            };
+        }
 
         onUpdateVisit({ ...visit, scheduled_tasks: updatedTasks, care_log: careLog });
         setCancelTaskIdx(null);
