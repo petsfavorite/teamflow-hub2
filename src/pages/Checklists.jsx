@@ -153,7 +153,8 @@ export default function Checklists() {
   const mySubmittedTemplateIds = useMemo(() => {
     const ids = new Set();
     checklists.forEach(c => {
-      if (c.checklist_template_id && (c.status === 'completed' || c.status === 'edited') && c.completed_by === user?.email) {
+      if (c.checklist_template_id && (c.status === 'completed' || c.status === 'edited') &&
+          (c.completed_by === user?.email || c.assigned_to_emails?.includes(user?.email))) {
         ids.add(c.checklist_template_id);
       }
     });
@@ -183,8 +184,11 @@ export default function Checklists() {
     const entries = new Map();
     // Newest completion per template wins (list is newest-first)
     checklists.forEach(c => {
-      if (!c.checklist_template_id || c.completed_by !== user?.email) return;
+      if (!c.checklist_template_id) return;
       if (c.status !== 'completed' && c.status !== 'edited') return;
+      // Shared completions belong to every assignee, not just whoever submitted.
+      const mine = c.completed_by === user?.email || c.assigned_to_emails?.includes(user?.email);
+      if (!mine) return;
       if (entries.has(c.checklist_template_id)) return;
       const template = byTemplate.get(c.checklist_template_id) || {
         id: c.checklist_template_id,
@@ -498,18 +502,39 @@ export default function Checklists() {
     },
   });
 
+  // Expand a template's direct + team assignments into a flat list of assignee emails.
+  // Stored on the shared ChecklistCompletion so RLS lets any assignee update it.
+  const expandAssigneeEmails = (template) => {
+    const emails = new Set(template.assigned_to_emails || []);
+    for (const tid of template.assigned_teams || []) {
+      const team = teams.find(t => t.id === tid);
+      (team?.member_emails || []).forEach(e => emails.add(e));
+    }
+    return [...emails];
+  };
+
   const startChecklist = async (template) => {
-    // Scope by completed_by so a shared (team-assigned) checklist loads THIS user's
-    // own in-progress completion — not a teammate's. RLS only allows updating a
-    // completion the user owns, so loading someone else's would make every check
-    // fail to save silently and never persist when the user leaves the page.
+    // One shared in-progress completion per checklist: every assignee collaborates
+    // on the same record, so different users can check off different items.
     const existingCompletions = await base44.entities.ChecklistCompletion.filter({
       checklist_template_id: template.id,
       status: 'in_progress',
-      completed_by: user?.email,
     });
 
     const existingCompletion = existingCompletions?.[0];
+    const assigneeEmails = expandAssigneeEmails(template);
+
+    // Backfill assignee emails on older shared records that were created before this
+    // field existed, so every assignee can update them. Only the record's owner
+    // (or a manager) can do this — others simply open it read/write via RLS once set.
+    if (existingCompletion && assigneeEmails.length > 0 &&
+        (!existingCompletion.assigned_to_emails || existingCompletion.assigned_to_emails.length === 0) &&
+        (existingCompletion.completed_by === user?.email || canManage)) {
+      try {
+        await base44.entities.ChecklistCompletion.update(existingCompletion.id, { assigned_to_emails: assigneeEmails });
+        existingCompletion.assigned_to_emails = assigneeEmails;
+      } catch { /* leave it; the owner can backfill later */ }
+    }
 
     // Items (with their notes and photos) live in one place: the session. Every tap updates it
     // instantly; saving happens in the background (see scheduleSave).
@@ -623,6 +648,7 @@ export default function Checklists() {
         recurring_checklist_id: template.recurring_checklist_id || null,
         completed_by: user?.email,
         completed_by_name: getUserDisplayName(user),
+        assigned_to_emails: expandAssigneeEmails(template),
         completed_items: session.items,
         completion_date: todayStr(),
         status: 'in_progress'
@@ -791,6 +817,7 @@ export default function Checklists() {
                             recurring_checklist_id: session.template.recurring_checklist_id || null,
                             completed_by: user.email,
                             completed_by_name: getUserDisplayName(user),
+                            assigned_to_emails: expandAssigneeEmails(session.template),
                             completed_items: session.items,
                             completion_date: todayStr(),
                             status: 'edited'

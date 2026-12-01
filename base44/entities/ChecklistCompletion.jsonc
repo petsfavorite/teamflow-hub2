@@ -15,10 +15,17 @@
     },
     "completed_by": {
       "type": "string",
-      "description": "Email of user who completed the checklist"
+      "description": "Email of the user who started (or last submitted) this shared checklist. All assignees collaborate on the same record."
     },
     "completed_by_name": {
       "type": "string"
+    },
+    "assigned_to_emails": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "All user emails sharing this completion (direct assignees + expanded team members), captured at creation so any assignee can update the shared checklist via RLS."
     },
     "completed_items": {
       "type": "array",
@@ -141,6 +148,9 @@
         },
         {
           "data.completed_by": "{{user.email}}"
+        },
+        {
+          "data.assigned_to_emails": "{{user.email}}"
         },
         {
           "user_condition": {
