@@ -144,6 +144,11 @@ export default function Checklists() {
       .map(team => team.id);
   }, [teams, user]);
 
+  const myTeamEmails = useMemo(() => {
+    const myTeams = teams.filter(team => team.member_emails?.includes(user?.email));
+    return new Set(myTeams.flatMap(team => team.member_emails || []));
+  }, [teams, user]);
+
   const RECURRING_TYPES = ['daily','weekdays','specific_days','monthly','every_x_months','annually'];
   // Recurring "master" templates are published source records with no due date — they never
   // expire on their own and would show forever. They're replaced by daily spawned instances
@@ -891,11 +896,13 @@ export default function Checklists() {
           </div>
 
           {/* Today's Checklists — admin / super admin overview of every list assigned today */}
-          {(isAdmin || isSuperAdmin) && (
+          {canManage && (
             <TodaysChecklistsOverview
               allTemplates={allTemplates}
               completions={checklists}
               teams={teams}
+              scope={(isAdmin || isSuperAdmin) ? null : { teamIds: myTeamIds, emails: myTeamEmails }}
+              scopeLabel={(isAdmin || isSuperAdmin) ? 'assigned today' : 'assigned to your teams today'}
             />
           )}
 

@@ -26,7 +26,7 @@ const BUCKETS = [
   { key: 'closed', label: 'Closed for the day', icon: CheckCircle2, tone: 'text-slate-500', dot: 'bg-slate-400', desc: 'Submitted or auto-submitted today' },
 ];
 
-export default function TodaysChecklistsOverview({ allTemplates, completions, teams }) {
+export default function TodaysChecklistsOverview({ allTemplates, completions, teams, scope, scopeLabel }) {
   const today = todayStr();
 
   const rows = useMemo(() => {
@@ -76,8 +76,19 @@ export default function TodaysChecklistsOverview({ allTemplates, completions, te
       return 'open';
     };
 
-    return [...byId.values()].map(e => ({ ...e, bucket: bucketFor(e) }));
-  }, [allTemplates, completions, today]);
+    const inScope = ({ template, completion }) => {
+      if (!scope) return true;
+      const { teamIds, emails } = scope;
+      const teamHit = (template.assigned_teams || []).some(tid => teamIds.includes(tid));
+      const emailHit = (template.assigned_to_emails || []).some(e => emails.has(e));
+      const compHit = (completion?.assigned_to_emails || []).some(e => emails.has(e));
+      return teamHit || emailHit || compHit;
+    };
+
+    return [...byId.values()]
+      .filter(inScope)
+      .map(e => ({ ...e, bucket: bucketFor(e) }));
+  }, [allTemplates, completions, today, scope]);
 
   const grouped = useMemo(() => {
     const g = { open: [], later: [], closed: [] };
@@ -132,7 +143,7 @@ export default function TodaysChecklistsOverview({ allTemplates, completions, te
     return (
       <div className="mb-2">
         <h2 className="text-lg font-semibold text-slate-900 mb-1">Today's Checklists</h2>
-        <p className="text-sm text-slate-500">No checklists assigned today.</p>
+        <p className="text-sm text-slate-500">No checklists {scopeLabel || 'assigned today'}.</p>
       </div>
     );
   }
@@ -140,7 +151,7 @@ export default function TodaysChecklistsOverview({ allTemplates, completions, te
   return (
     <div className="mb-2">
       <h2 className="text-lg font-semibold text-slate-900 mb-1">Today's Checklists</h2>
-      <p className="text-sm text-slate-500 mb-4">Every checklist assigned today, grouped by current status.</p>
+      <p className="text-sm text-slate-500 mb-4">Every checklist {scopeLabel || 'assigned today'}, grouped by current status.</p>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {BUCKETS.map(b => {
           const list = grouped[b.key] || [];
