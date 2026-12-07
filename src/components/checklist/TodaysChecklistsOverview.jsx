@@ -7,6 +7,13 @@ import moment from 'moment-timezone';
 // Mirrors the checklistVisibility backend job: a checklist becomes visible to
 // assignees once its visible_date (due_date - visible_day_offset) has arrived
 // and, if set, the current time is past visible_time.
+// A checklist is closed for the day once its due time has passed today,
+// whether it was completed by being full or auto-submitted by the timeout job.
+const isPastDue = (dueTime) => {
+  if (!dueTime) return false;
+  return moment().tz(getAppTimezone()).format('HH:mm') >= dueTime;
+};
+
 const isVisibleNow = ({ due_date, visible_time, visible_day_offset }) => {
   if (!due_date) return true;
   const tz = getAppTimezone();
@@ -72,6 +79,7 @@ export default function TodaysChecklistsOverview({ allTemplates, completions, te
     const bucketFor = ({ template, completion }) => {
       const finished = completion?.status === 'completed' || completion?.status === 'edited' || template.status === 'closed';
       if (finished) return 'closed';
+      if (template.due_date === today && isPastDue(template.due_time)) return 'closed';
       if (!isVisibleNow(template)) return 'later';
       return 'open';
     };
