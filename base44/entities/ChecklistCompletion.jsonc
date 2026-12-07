@@ -13,6 +13,32 @@
       "type": "string",
       "description": "ID of the RecurringChecklist schedule that spawned this instance. Used to group history across daily spawned instances."
     },
+    "checklist_type": {
+      "type": "string",
+      "enum": [
+        "regular",
+        "training"
+      ],
+      "default": "regular"
+    },
+    "trainee_email": {
+      "type": "string"
+    },
+    "trainee_name": {
+      "type": "string"
+    },
+    "trainer_emails": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "trainer_names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "completed_by": {
       "type": "string",
       "description": "Email of the user who started (or last submitted) this shared checklist. All assignees collaborate on the same record."
@@ -61,6 +87,63 @@
           },
           "notes": {
             "type": "string"
+          },
+          "photo_url": {
+            "type": "string"
+          },
+          "read": {
+            "type": "object",
+            "description": "Training only: derived from the trainee's SOP read state, not toggled manually.",
+            "properties": {
+              "checked": {
+                "type": "boolean"
+              },
+              "checked_at": {
+                "type": "string"
+              },
+              "checked_by_email": {
+                "type": "string"
+              },
+              "checked_by_name": {
+                "type": "string"
+              }
+            }
+          },
+          "shown": {
+            "type": "object",
+            "description": "Training only: any assignee can mark this when the trainee has been shown how to do it.",
+            "properties": {
+              "checked": {
+                "type": "boolean"
+              },
+              "checked_at": {
+                "type": "string"
+              },
+              "checked_by_email": {
+                "type": "string"
+              },
+              "checked_by_name": {
+                "type": "string"
+              }
+            }
+          },
+          "proven": {
+            "type": "object",
+            "description": "Training only: a trainer (or manager/admin) marks this once they've seen the trainee do it.",
+            "properties": {
+              "checked": {
+                "type": "boolean"
+              },
+              "checked_at": {
+                "type": "string"
+              },
+              "checked_by_email": {
+                "type": "string"
+              },
+              "checked_by_name": {
+                "type": "string"
+              }
+            }
           }
         }
       }

@@ -9,6 +9,7 @@ import PageHeader from '../components/shared/PageHeader';
 import EmptyState from '../components/shared/EmptyState';
 import StatusBadge from '../components/shared/StatusBadge';
 import ChecklistItemRow from '../components/checklist/ChecklistItemRow';
+import TrainingChecklistItemRow from '../components/checklist/TrainingChecklistItemRow';
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -56,6 +57,15 @@ const isVisibleNow = ({ due_date, visible_time, visible_day_offset }) => {
   return moment().tz(tz).format('HH:mm') >= visible_time;
 };
 
+// Training checklist items store Shown/Proven as sub-objects; Read is derived at
+// runtime from the trainee's SOP read records. This normalizes any shape (old
+// boolean or new object) into the object form so the session can update safely.
+const normalizeTrainingItem = (it) => ({
+  ...it,
+  shown: it.shown && typeof it.shown === 'object' ? it.shown : { checked: !!it.shown },
+  proven: it.proven && typeof it.proven === 'object' ? it.proven : { checked: !!it.proven },
+});
+
 export default function Checklists() {
   const { user, loading: userLoading, canManage, isSuperAdmin, isAdmin, isManager, can } = useCurrentUser();
   const [activeChecklist, setActiveChecklist] = useState(null);
@@ -73,6 +83,7 @@ export default function Checklists() {
   const [showArchived, setShowArchived] = useState(false);
   const [assignUserSearch, setAssignUserSearch] = useState('');
   const [useForm, setUseForm] = useState({ ...EMPTY_USE_FORM });
+  const [traineeReadMap, setTraineeReadMap] = useState({});
   const queryClient = useQueryClient();
 
   // Fetch only the statuses the page actually uses. Spawned instances get marked
@@ -384,6 +395,11 @@ export default function Checklists() {
         completed_items: data.completed_items,
         completion_date: data.completion_date,
         status: 'completed',
+        checklist_type: data.checklist_type || 'regular',
+        trainee_email: data.trainee_email || null,
+        trainee_name: data.trainee_name || null,
+        trainer_emails: data.trainer_emails || [],
+        trainer_names: data.trainer_names || [],
       });
     },
     onSuccess: async (completion, variables) => {
@@ -544,9 +560,18 @@ export default function Checklists() {
 
     // Items (with their notes and photos) live in one place: the session. Every tap updates it
     // instantly; saving happens in the background (see scheduleSave).
-    const initialItems = existingCompletion && existingCompletion.completed_items?.length > 0
-      ? existingCompletion.completed_items
-      : template.items.map(item => ({ ...item, checked: false }));
+    const isTraining = (template.checklist_type || 'regular') === 'training';
+    let initialItems;
+    if (isTraining) {
+      const base = existingCompletion && existingCompletion.completed_items?.length > 0
+        ? existingCompletion.completed_items
+        : template.items;
+      initialItems = base.map(it => normalizeTrainingItem({ ...it }));
+    } else {
+      initialItems = existingCompletion && existingCompletion.completed_items?.length > 0
+        ? existingCompletion.completed_items
+        : template.items.map(item => ({ ...item, checked: false }));
+    }
 
     sessionRef.current = {
       template,
@@ -554,10 +579,35 @@ export default function Checklists() {
       items: initialItems,
       touched: new Set(), // indexes changed on this device; others' changes merge in from the server
     };
-    prevAllCheckedRef.current = initialItems.every(i => i.checked);
+    const allDoneInit = isTraining
+      ? initialItems.every(it => (!it.sop_id || false) && it.shown?.checked && it.proven?.checked)
+      : initialItems.every(i => i.checked);
+    prevAllCheckedRef.current = allDoneInit;
     setItems(initialItems);
     setActiveChecklist({ ...template, completionId: existingCompletion?.id });
     setCanSubmitWithIncomplete(!template.due_date && !template.due_time);
+
+    // Training: derive each item's Read state from the trainee's SOP read records
+    // (per current version), so it stays in sync as the trainee marks SOPs read.
+    if (isTraining) {
+      setTraineeReadMap({});
+      const sopIds = (template.items || []).map(i => i.sop_id).filter(Boolean);
+      if (template.trainee_email && sopIds.length > 0) {
+        try {
+          const [acks, sops] = await Promise.all([
+            base44.entities.SOPAcknowledgement.filter({ user_email: template.trainee_email, sop_id: { $in: sopIds } }),
+            base44.entities.SOP.filter({ id: { $in: sopIds } }),
+          ]);
+          const versionById = new Map((sops || []).map(s => [s.id, s.version || 1]));
+          const map = {};
+          for (const sid of sopIds) {
+            const v = versionById.get(sid);
+            map[sid] = (acks || []).some(a => a.sop_id === sid && a.version_number === v);
+          }
+          if (sessionRef.current && sessionRef.current.template === template) setTraineeReadMap(map);
+        } catch { /* read states stay false */ }
+      }
+    }
   };
 
   // Called from Template Checklists — always creates a new record
@@ -621,6 +671,27 @@ export default function Checklists() {
     scheduleSave(session);
   };
 
+  // Training items toggle Shown/Proven sub-objects (Read is derived, not toggled).
+  const updateTrainingItem = (index, updates) => {
+    const session = sessionRef.current;
+    if (!session) return;
+    const stamp = (checked) => checked
+      ? { checked: true, checked_at: new Date().toISOString(), checked_by_email: user?.email, checked_by_name: getUserDisplayName(user) }
+      : { checked: false };
+    const next = session.items.map((it, i) => {
+      if (i !== index) return it;
+      const updated = { ...it };
+      if (updates.shown !== undefined) updated.shown = stamp(updates.shown);
+      if (updates.proven !== undefined) updated.proven = stamp(updates.proven);
+      if (updates.photo_url !== undefined) updated.photo_url = updates.photo_url;
+      return updated;
+    });
+    session.items = next;
+    session.touched.add(index);
+    setItems(next);
+    scheduleSave(session);
+  };
+
   const updateNotes = (index, value) => {
     const session = sessionRef.current;
     if (!session) return;
@@ -657,7 +728,12 @@ export default function Checklists() {
         assigned_to_emails: expandAssigneeEmails(template),
         completed_items: session.items,
         completion_date: todayStr(),
-        status: 'in_progress'
+        status: 'in_progress',
+        checklist_type: template.checklist_type || 'regular',
+        trainee_email: template.trainee_email || null,
+        trainee_name: template.trainee_name || null,
+        trainer_emails: template.trainer_emails || [],
+        trainer_names: template.trainer_names || [],
       });
       session.completionId = completion.id;
       if (sessionRef.current === session) setActiveChecklist(prev => prev ? { ...prev, completionId: completion.id } : prev);
@@ -692,6 +768,7 @@ export default function Checklists() {
     sessionRef.current = null;
     setActiveChecklist(null);
     setItems([]);
+    setTraineeReadMap({});
   };
 
   // Leaving the checklist never waits on the network; any unsaved change still gets written.
@@ -741,6 +818,11 @@ export default function Checklists() {
           photo_url: item.photo_url || ''
         })),
         completion_date: todayStr(),
+        checklist_type: session.template.checklist_type || 'regular',
+        trainee_email: session.template.trainee_email || null,
+        trainee_name: session.template.trainee_name || null,
+        trainer_emails: session.template.trainer_emails || [],
+        trainer_names: session.template.trainer_names || [],
       });
     } finally {
       submittingRef.current = false;
@@ -752,15 +834,22 @@ export default function Checklists() {
   const submittingRef = useRef(false);
   useEffect(() => {
     if (!activeChecklist || items.length === 0) return;
-    const allChecked = items.every(i => i.checked);
+    const isTraining = (activeChecklist.checklist_type || 'regular') === 'training';
+    const allChecked = isTraining
+      ? items.every(it => (!it.sop_id || !!traineeReadMap[it.sop_id]) && it.shown?.checked && it.proven?.checked)
+      : items.every(i => i.checked);
     if (allChecked && !prevAllCheckedRef.current && !submitMutation.isPending) {
       submitChecklist();
     }
     prevAllCheckedRef.current = allChecked;
-  }, [items, activeChecklist]);
+  }, [items, activeChecklist, traineeReadMap]);
 
   if (activeChecklist) {
-    const allChecked = items.every(i => i.checked);
+    const isTraining = (activeChecklist.checklist_type || 'regular') === 'training';
+    const isTrainerOrManager = (activeChecklist.trainer_emails || []).includes(user?.email) || canManage;
+    const allChecked = isTraining
+      ? items.every(it => (!it.sop_id || !!traineeReadMap[it.sop_id]) && it.shown?.checked && it.proven?.checked)
+      : items.every(i => i.checked);
     const notesByIndex = Object.fromEntries(items.map((it, i) => [i, it.notes || '']));
     return (
       <div className="max-w-2xl mx-auto">
@@ -771,9 +860,27 @@ export default function Checklists() {
           <CardContent className="p-6">
             <h2 className="text-xl font-bold text-slate-900 mb-1">{activeChecklist.title}</h2>
             {activeChecklist.description && <p className="text-sm text-slate-500 mb-6">{activeChecklist.description}</p>}
+            {isTraining && (
+              <div className="mb-4 p-3 bg-indigo-50 rounded-lg border border-indigo-100 text-sm text-indigo-700">
+                Training checklist — Trainee: <strong>{activeChecklist.trainee_name || activeChecklist.trainee_email}</strong>.
+                Each item needs <strong>Read</strong> (trainee marks the SOP read), <strong>Shown</strong>, and <strong>Proven</strong>.
+              </div>
+            )}
 
             <div className="space-y-3">
-              {items.map((item, i) => (
+              {items.map((item, i) => isTraining ? (
+                <TrainingChecklistItemRow
+                  key={i}
+                  item={item}
+                  index={i}
+                  notes={notesByIndex}
+                  onNotesChange={updateNotes}
+                  onItemUpdate={updateTrainingItem}
+                  canMarkProven={isTrainerOrManager}
+                  read={!!traineeReadMap[item.sop_id]}
+                  traineeName={activeChecklist.trainee_name}
+                />
+              ) : (
                 <ChecklistItemRow
                   key={i}
                   item={item}
