@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CheckSquare, Plus, Trash2, AlertCircle, Loader2, Clock, Search, History, Archive, ChevronDown, ChevronRight, Pencil } from 'lucide-react';
 import ChecklistHistoryPanel from '../components/checklist/ChecklistHistoryPanel';
+import TodaysChecklistsOverview from '../components/checklist/TodaysChecklistsOverview';
 
 import { toast } from "sonner";
 import moment from 'moment-timezone';
@@ -888,6 +889,15 @@ export default function Checklists() {
               className="pl-10"
             />
           </div>
+
+          {/* Today's Checklists — admin / super admin overview of every list assigned today */}
+          {(isAdmin || isSuperAdmin) && (
+            <TodaysChecklistsOverview
+              allTemplates={allTemplates}
+              completions={checklists}
+              teams={teams}
+            />
+          )}
 
           {/* My Checklists - visible to all users */}
           <div>
