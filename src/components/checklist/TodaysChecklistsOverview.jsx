@@ -26,7 +26,7 @@ const BUCKETS = [
   { key: 'closed', label: 'Closed for the day', icon: CheckCircle2, tone: 'text-slate-500', dot: 'bg-slate-400', desc: 'Submitted or auto-submitted today' },
 ];
 
-export default function TodaysChecklistsOverview({ allTemplates, completions, teams, scope, scopeLabel }) {
+export default function TodaysChecklistsOverview({ allTemplates, completions, teams, scope, scopeLabel, onOpen }) {
   const today = todayStr();
 
   const rows = useMemo(() => {
@@ -98,7 +98,7 @@ export default function TodaysChecklistsOverview({ allTemplates, completions, te
 
   const teamName = (id) => teams.find(t => t.id === id)?.name || 'Team';
 
-  const renderCard = ({ template, completion }) => {
+  const renderCard = ({ template, completion, bucket }) => {
     const items = completion?.completed_items || template.items || [];
     const checked = items.filter(i => i.checked).length;
     const total = items.length;
@@ -106,7 +106,11 @@ export default function TodaysChecklistsOverview({ allTemplates, completions, te
       ? template.assigned_to_names
       : (template.assigned_to_emails || []);
     return (
-      <Card key={template.id} className="border shadow-sm bg-white">
+      <Card
+        key={template.id}
+        className="border shadow-sm bg-white cursor-pointer hover:shadow-md transition-shadow"
+        onClick={() => onOpen?.(template, bucket)}
+      >
         <CardContent className="p-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">

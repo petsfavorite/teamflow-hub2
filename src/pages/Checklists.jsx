@@ -903,6 +903,13 @@ export default function Checklists() {
               teams={teams}
               scope={(isAdmin || isSuperAdmin) ? null : { teamIds: myTeamIds, emails: myTeamEmails }}
               scopeLabel={(isAdmin || isSuperAdmin) ? 'assigned today' : 'assigned to your teams today'}
+              onOpen={(template, bucket) => {
+                if (bucket === 'closed') {
+                  setHistoryChecklist({ id: template.id, title: template.title, recurringId: template.recurring_checklist_id });
+                } else {
+                  startChecklist(template);
+                }
+              }}
             />
           )}
 
