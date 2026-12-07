@@ -619,25 +619,40 @@ export default function SOPDetail() {
         </Card>
       )}
 
-      {/* Acknowledgement prompt — only show to in-scope users */}
-      {isUserInScope && (
+      {/* Mark as read — available to every user on every live SOP.
+          Persists per user until the SOP is republished as a new version. */}
+      {!!user && isLive(sop) && (
         <Card className="border-0 shadow-sm mb-4">
           <CardContent className="p-6">
             {!myCurrentAck ? (
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="font-semibold text-slate-900">{reAck ? `Updated to v${sop.version} — Please Re-acknowledge` : 'Acknowledgement Required'}</p>
-                  <p className="text-sm text-slate-500">{reAck ? 'This SOP changed since you last acknowledged it. Please read the new version and confirm.' : 'Please confirm you have read and understood this SOP'}</p>
+                  <p className="font-semibold text-slate-900">
+                    {reAck
+                      ? `Updated to v${sop.version} — mark as read again`
+                      : (isUserInScope ? 'Acknowledgement Required' : 'Mark as Read')}
+                  </p>
+                  <p className="text-sm text-slate-500">
+                    {reAck
+                      ? 'This SOP changed since you last read it. Read the new version and mark it as read.'
+                      : (isUserInScope
+                        ? 'Please confirm you have read and understood this SOP.'
+                        : 'Mark this SOP as read. It stays checked off for you until the SOP changes.')}
+                  </p>
                 </div>
                 <Button onClick={() => ackMutation.mutate()} disabled={ackMutation.isPending} className="bg-emerald-600 hover:bg-emerald-700 gap-2">
                   {ackMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
-                  I've Read This
+                  {reAck ? 'Mark as Read' : "I've Read This"}
                 </Button>
               </div>
             ) : (
               <div className="flex items-center gap-3">
                 <CheckCircle className="w-5 h-5 text-emerald-600" />
-                <p className="text-sm font-medium text-emerald-700">You acknowledged this version on {formatDate(myCurrentAck.acknowledged_at)}</p>
+                <p className="text-sm font-medium text-emerald-700">
+                  {isUserInScope
+                    ? `You acknowledged this version on ${formatDate(myCurrentAck.acknowledged_at)}`
+                    : `You marked this version as read on ${formatDate(myCurrentAck.acknowledged_at)}`}
+                </p>
               </div>
             )}
           </CardContent>
