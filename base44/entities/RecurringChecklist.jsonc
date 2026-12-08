@@ -12,6 +12,35 @@
     "template_category": {
       "type": "string"
     },
+    "checklist_type": {
+      "type": "string",
+      "enum": [
+        "regular",
+        "training"
+      ],
+      "default": "regular",
+      "description": "Copied from the source template so spawned instances know whether they are training checklists."
+    },
+    "trainee_email": {
+      "type": "string",
+      "description": "Training only: the single user being trained (chosen at assignment)."
+    },
+    "trainee_name": {
+      "type": "string"
+    },
+    "trainer_emails": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Training only: one or more users who can mark items Proven (chosen at assignment)."
+    },
+    "trainer_names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "template_items": {
       "type": "array",
       "items": {

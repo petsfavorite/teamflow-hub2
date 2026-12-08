@@ -26,8 +26,7 @@ export default function ChecklistEditor() {
 
   const [form, setForm] = useState({
     title: '', description: '', category: '', status: 'published', items: [],
-    checklist_type: 'regular', trainee_email: '', trainee_name: '',
-    trainer_emails: [], trainer_names: [],
+    checklist_type: 'regular',
   });
   const [selectedUsers, setSelectedUsers] = useState([]);
   const [selectedTeams, setSelectedTeams] = useState([]);
@@ -69,10 +68,6 @@ export default function ChecklistEditor() {
         status: existing.status || 'active',
         items: existing.items || [],
         checklist_type: existing.checklist_type || 'regular',
-        trainee_email: existing.trainee_email || '',
-        trainee_name: existing.trainee_name || '',
-        trainer_emails: existing.trainer_emails || [],
-        trainer_names: existing.trainer_names || [],
       });
     }
   }, [existing]);
@@ -135,11 +130,6 @@ export default function ChecklistEditor() {
       return;
     }
 
-    if (form.checklist_type === 'training') {
-      if (!form.trainee_email) { toast.error('Select a trainee for this training checklist.'); return; }
-      if (!form.trainer_emails || form.trainer_emails.length === 0) { toast.error('Select at least one trainer.'); return; }
-    }
-
     // Managers submitting edits to existing templates go through approval
     if (id && isManager && !canDirectSave) {
       if (!form.pending_change_summary?.trim()) {
@@ -170,16 +160,6 @@ export default function ChecklistEditor() {
       items: form.items,
       checklist_type: form.checklist_type || 'regular',
     };
-    if (form.checklist_type === 'training') {
-      // A training checklist is assigned up front: one trainee + one or more trainers.
-      data.trainee_email = form.trainee_email;
-      data.trainee_name = form.trainee_name;
-      data.trainer_emails = form.trainer_emails;
-      data.trainer_names = form.trainer_names;
-      data.assigned_to_emails = [form.trainee_email, ...form.trainer_emails].filter(Boolean);
-      data.assigned_to_names = [form.trainee_name, ...form.trainer_names].filter(Boolean);
-      data.assigned_teams = [];
-    }
     saveMutation.mutate(data);
   };
 
@@ -293,51 +273,11 @@ export default function ChecklistEditor() {
           </div>
 
           {form.checklist_type === 'training' && (
-            <div className="space-y-4 p-4 bg-indigo-50/50 rounded-xl border border-indigo-100">
-              <div className="space-y-2">
-                <Label>Trainee <span className="text-red-500">*</span></Label>
-                <Select
-                  value={form.trainee_email}
-                  onValueChange={v => {
-                    const u = users.find(x => x.email === v);
-                    setForm({ ...form, trainee_email: v, trainee_name: u ? getUserDisplayName(u) : '' });
-                  }}
-                >
-                  <SelectTrigger><SelectValue placeholder="Select the trainee" /></SelectTrigger>
-                  <SelectContent>
-                    {users.map(u => (
-                      <SelectItem key={u.id} value={u.email}>{getUserDisplayName(u)}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Trainers <span className="text-red-500">*</span></Label>
-                <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2 bg-white rounded-lg border border-slate-200">
-                  {users.map(u => {
-                    const checked = form.trainer_emails.includes(u.email);
-                    return (
-                      <label key={u.id} className="flex items-center gap-2 text-sm">
-                        <Checkbox
-                          checked={checked}
-                          onCheckedChange={c => setForm(prev => {
-                            const emails = c ? [...prev.trainer_emails, u.email] : prev.trainer_emails.filter(e => e !== u.email);
-                            const names = emails.map(e => { const x = users.find(y => y.email === e); return x ? getUserDisplayName(x) : e; });
-                            return { ...prev, trainer_emails: emails, trainer_names: names };
-                          })}
-                        />
-                        {getUserDisplayName(u)}
-                      </label>
-                    );
-                  })}
-                </div>
-                {form.trainer_emails.length > 0 && <p className="text-sm text-slate-600">{form.trainer_emails.length} trainer(s)</p>}
-              </div>
-              <p className="text-xs text-indigo-700">
-                Each item has three checks: <strong>Read</strong> (auto when the trainee marks its SOP read),{' '}
-                <strong>Shown</strong> (any assignee), and <strong>Proven</strong> (a trainer). Items without an SOP skip the Read check.
-              </p>
-            </div>
+            <p className="text-xs text-indigo-700">
+              Trainees and trainers are chosen when this template is assigned, not on the template itself.
+              Each item has three checks: <strong>Read</strong> (auto when the trainee marks its SOP read),{' '}
+              <strong>Shown</strong> (any assignee), and <strong>Proven</strong> (a trainer). Items without an SOP skip the Read check.
+            </p>
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

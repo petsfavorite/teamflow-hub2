@@ -39,7 +39,11 @@ const EMPTY_USE_FORM = {
   recurrence_type: 'once',
   recurrence_days_of_week: [],
   recurrence_day_of_month: undefined,
-  recurrence_interval_months: undefined
+  recurrence_interval_months: undefined,
+  trainee_email: '',
+  trainee_name: '',
+  trainer_emails: [],
+  trainer_names: [],
 };
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -452,6 +456,11 @@ export default function Checklists() {
           description: templateToUse.description,
           category: templateToUse.category,
           items: templateToUse.items,
+          checklist_type: templateToUse.checklist_type || 'regular',
+          trainee_email: data.trainee_email || null,
+          trainee_name: data.trainee_name || null,
+          trainer_emails: data.trainer_emails || [],
+          trainer_names: data.trainer_names || [],
           assigned_to_emails: data.assigned_to_emails,
           assigned_to_names: data.assigned_to_names,
           assigned_teams: data.assigned_teams,
@@ -478,6 +487,11 @@ export default function Checklists() {
             template_description: templateToUse.description,
             template_category: templateToUse.category,
             template_items: templateToUse.items,
+            checklist_type: templateToUse.checklist_type || 'regular',
+            trainee_email: data.trainee_email || null,
+            trainee_name: data.trainee_name || null,
+            trainer_emails: data.trainer_emails || [],
+            trainer_names: data.trainer_names || [],
             assigned_to_emails: data.assigned_to_emails,
             assigned_to_names: data.assigned_to_names,
             assigned_teams: data.assigned_teams,
@@ -502,6 +516,10 @@ export default function Checklists() {
           assigned_to_emails: data.assigned_to_emails,
           assigned_to_names: data.assigned_to_names,
           assigned_teams: data.assigned_teams,
+          trainee_email: data.trainee_email || null,
+          trainee_name: data.trainee_name || null,
+          trainer_emails: data.trainer_emails || [],
+          trainer_names: data.trainer_names || [],
           due_time: data.due_time || '21:00',
           visible_time: data.visible_time || null,
           visible_day_offset: data.visible_day_offset || 0,
@@ -636,7 +654,11 @@ export default function Checklists() {
       recurrence_type: record.recurrence_type || 'daily',
       recurrence_days_of_week: record.recurrence_days_of_week || [],
       recurrence_day_of_month: record.recurrence_day_of_month || undefined,
-      recurrence_interval_months: record.recurrence_interval_months || undefined
+      recurrence_interval_months: record.recurrence_interval_months || undefined,
+      trainee_email: record.trainee_email || '',
+      trainee_name: record.trainee_name || '',
+      trainer_emails: record.trainer_emails || [],
+      trainer_names: record.trainer_names || [],
     });
     setUseDialogOpen(true);
   };
@@ -780,6 +802,11 @@ export default function Checklists() {
 
   // Shared by Assign and Edit-schedule. Returns an error message, or null when valid.
   const validateUseForm = () => {
+    if (templateToUse?.checklist_type === 'training') {
+      if (!useForm.trainee_email) return 'Select a trainee.';
+      if (!useForm.trainer_emails || useForm.trainer_emails.length === 0) return 'Select at least one trainer.';
+      return null;
+    }
     if (useForm.assigned_to_emails.length === 0 && useForm.assigned_teams.length === 0) {
       return 'Choose at least one user or team to assign this checklist to.';
     }
@@ -1460,6 +1487,47 @@ export default function Checklists() {
             <DialogTitle>{isAssigningFromTemplate ? 'Assign' : 'Edit'} "{isAssigningFromTemplate ? templateToUse?.title : templateToUse?.template_title}"</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
+            {templateToUse?.checklist_type === 'training' ? (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-slate-900 block mb-1">Trainee <span className="text-red-500">*</span></label>
+                  <Select value={useForm.trainee_email} onValueChange={v => {
+                    const u = allUsers.find(x => x.email === v);
+                    setUseForm({ ...useForm, trainee_email: v, trainee_name: u ? getUserDisplayName(u) : '' });
+                  }}>
+                    <SelectTrigger><SelectValue placeholder="Select the trainee" /></SelectTrigger>
+                    <SelectContent>
+                      {allUsers.map(u => <SelectItem key={u.id} value={u.email}>{getUserDisplayName(u)}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-slate-900 block mb-1">Trainers <span className="text-red-500">*</span></label>
+                  <div className="relative mb-1">
+                    <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+                    <Input placeholder="Search users..." value={assignUserSearch} onChange={e => setAssignUserSearch(e.target.value)} className="pl-7 h-8 text-sm" />
+                  </div>
+                  <div className="flex flex-col gap-1 overflow-y-auto p-2 bg-slate-50 rounded-lg border border-slate-200" style={{ maxHeight: '140px' }}>
+                    {allUsers.filter(u => (u.full_name || u.email).toLowerCase().includes(assignUserSearch.toLowerCase())).map(u => {
+                      const checked = useForm.trainer_emails.includes(u.email);
+                      return (
+                        <label key={u.id} className="flex items-center gap-2 cursor-pointer">
+                          <input type="checkbox" checked={checked} onChange={e => setUseForm(prev => {
+                            const emails = e.target.checked ? [...prev.trainer_emails, u.email] : prev.trainer_emails.filter(x => x !== u.email);
+                            const names = emails.map(x => { const y = allUsers.find(z => z.email === x); return y ? getUserDisplayName(y) : x; });
+                            return { ...prev, trainer_emails: emails, trainer_names: names };
+                          })} className="w-4 h-4 rounded border-slate-300" />
+                          <span className="text-sm text-slate-700">{u.full_name || u.email}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  {useForm.trainer_emails.length > 0 && <p className="text-xs text-slate-500">{useForm.trainer_emails.length} trainer(s)</p>}
+                  <p className="text-xs text-indigo-700">Each item needs Read (trainee), Shown (any assignee), and Proven (a trainer). The trainee + trainers become the assignees.</p>
+                </div>
+              </div>
+            ) : (
+            <>
             {/* Assign Users */}
             <div>
               <label className="text-sm font-medium text-slate-900 block mb-2">Assign to Users and/or Teams <span className="text-red-500">*</span></label>
@@ -1520,6 +1588,8 @@ export default function Checklists() {
                 ))}
               </div>
             </div>
+            </>
+            )}
 
             {/* Due Date (one-time checklists only; recurring schedules use a start date below) */}
             {useForm.recurrence_type === 'once' && (
@@ -1690,10 +1760,19 @@ export default function Checklists() {
               onClick={() => {
                 const error = validateUseForm();
                 if (error) { toast.error(error); return; }
+                const isTrainingAssign = templateToUse?.checklist_type === 'training';
                 assignChecklistMutation.mutate({
-                  assigned_to_emails: useForm.assigned_to_emails,
-                  assigned_to_names: useForm.assigned_to_names || [],
-                  assigned_teams: useForm.assigned_teams,
+                  assigned_to_emails: isTrainingAssign
+                    ? [useForm.trainee_email, ...(useForm.trainer_emails || [])].filter(Boolean)
+                    : useForm.assigned_to_emails,
+                  assigned_to_names: isTrainingAssign
+                    ? [useForm.trainee_name, ...(useForm.trainer_names || [])].filter(Boolean)
+                    : (useForm.assigned_to_names || []),
+                  assigned_teams: isTrainingAssign ? [] : useForm.assigned_teams,
+                  trainee_email: isTrainingAssign ? useForm.trainee_email : null,
+                  trainee_name: isTrainingAssign ? useForm.trainee_name : null,
+                  trainer_emails: isTrainingAssign ? useForm.trainer_emails : [],
+                  trainer_names: isTrainingAssign ? useForm.trainer_names : [],
                   due_date: useForm.recurrence_type === 'once' ? (useForm.due_date || undefined) : undefined,
                   start_date: useForm.recurrence_type === 'once' ? null : (useForm.start_date || null),
                   due_time: useForm.due_time || '21:00',
@@ -1706,7 +1785,7 @@ export default function Checklists() {
                   status: 'published'
                 });
               }}
-              disabled={assignChecklistMutation.isPending || (useForm.assigned_to_emails.length === 0 && useForm.assigned_teams.length === 0)}
+              disabled={assignChecklistMutation.isPending || (templateToUse?.checklist_type === 'training' ? (!useForm.trainee_email || useForm.trainer_emails.length === 0) : (useForm.assigned_to_emails.length === 0 && useForm.assigned_teams.length === 0))}
               className="bg-indigo-600 hover:bg-indigo-700 gap-2"
             >
               {assignChecklistMutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}
