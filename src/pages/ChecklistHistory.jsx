@@ -195,11 +195,22 @@ export default function ChecklistHistory() {
                         </div>
                         {/* Item summary */}
                         {c.completed_items?.length > 0 && (
-                          <div className="flex items-center gap-3 mt-1 text-xs">
-                            <span className="text-emerald-600">✓ {c.completed_items.filter(i => i.checked).length} done</span>
-                            {c.completed_items.filter(i => !i.checked).length > 0 && (
-                              <span className="text-red-500">✗ {c.completed_items.filter(i => !i.checked).length} undone</span>
-                            )}
+                          <div className="mt-2 max-h-44 overflow-y-auto pr-1 space-y-1">
+                            {c.completed_items.map((item, i) => (
+                              <div key={i} className="flex items-start gap-2 text-xs">
+                                <span className={`mt-0.5 w-3 h-3 rounded-sm border flex-shrink-0 flex items-center justify-center ${item.checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-amber-400 bg-amber-50 text-amber-600'}`}>
+                                  {item.checked ? '✓' : '✗'}
+                                </span>
+                                <div className="flex-1 min-w-0">
+                                  <span className={item.checked ? 'text-slate-700' : 'text-slate-500 line-through'}>{item.label}</span>
+                                  {item.checked
+                                    ? (item.checked_by_name
+                                        ? <span className="text-slate-400"> — {item.checked_by_name}{item.checked_at ? `, ${formatDateTime(item.checked_at)}` : ''}</span>
+                                        : <span className="text-slate-400"> — done</span>)
+                                    : <span className="text-amber-600 font-medium"> — Not done</span>}
+                                </div>
+                              </div>
+                            ))}
                           </div>
                         )}
                       </div>
