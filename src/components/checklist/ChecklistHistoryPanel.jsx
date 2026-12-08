@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { base44 } from '@/api/base44Client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CheckSquare, Clock, User, CheckCircle2, XCircle, Loader2 } from 'lucide-react';
+import { formatDateTime } from '@/lib/timezone';
 
 export default function ChecklistHistoryPanel({ checklist, onClose }) {
   const title = checklist?.title || checklist?.template_title;
@@ -81,17 +82,22 @@ export default function ChecklistHistoryPanel({ checklist, onClose }) {
                   </div>
 
                   {c.completed_items && c.completed_items.length > 0 && (
-                    <div className="mt-2 space-y-1">
+                    <div className="mt-2 space-y-1.5">
                       {c.completed_items.map((item, i) => (
                         <div key={i} className="flex items-start gap-2 text-xs">
-                          <span className={`mt-0.5 w-3 h-3 rounded-sm border flex-shrink-0 flex items-center justify-center ${item.checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-slate-300'}`}>
-                            {item.checked && '✓'}
+                          <span className={`mt-0.5 w-3 h-3 rounded-sm border flex-shrink-0 flex items-center justify-center ${item.checked ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-amber-400 bg-amber-50 text-amber-500'}`}>
+                            {item.checked ? '✓' : '✗'}
                           </span>
-                          <div>
-                            <span className={item.checked ? 'text-slate-700' : 'text-slate-400 line-through'}>{item.label}</span>
+                          <div className="flex-1">
+                            <span className={item.checked ? 'text-slate-700' : 'text-slate-500 line-through'}>{item.label}</span>
                             {item.notes && <p className="text-slate-400 italic mt-0.5">{item.notes}</p>}
-                            {item.checked_by_name && (
-                              <p className="text-slate-400">by {item.checked_by_name}</p>
+                            {item.checked ? (
+                              <p className="text-slate-400">
+                                by {item.checked_by_name || item.checked_by_email || 'Unknown'}
+                                {item.checked_at ? ` at ${formatDateTime(item.checked_at)}` : ''}
+                              </p>
+                            ) : (
+                              <p className="text-amber-600 font-medium">Not done</p>
                             )}
                           </div>
                         </div>
