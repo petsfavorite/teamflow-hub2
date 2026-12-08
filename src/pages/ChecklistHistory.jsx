@@ -29,6 +29,7 @@ export default function ChecklistHistory() {
   const [managerNotes, setManagerNotes] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
   const [tab, setTab] = useState('checklists');
+  const [nothingDoneOnly, setNothingDoneOnly] = useState(false);
 
   // Optional date filter from URL (e.g. ?date=2026-03-06 from Analytics click)
   const urlParams = new URLSearchParams(window.location.search);
@@ -128,6 +129,18 @@ export default function ChecklistHistory() {
         </button>
       </div>
 
+      {/* Nothing-done filter — checklists tab only */}
+      {tab === 'checklists' && (
+        <div className="mb-4">
+          <button
+            onClick={() => setNothingDoneOnly(v => !v)}
+            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border ${nothingDoneOnly ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-white text-slate-600 hover:bg-slate-50 border-slate-200'}`}
+          >
+            {nothingDoneOnly ? 'Showing: nothing done' : 'Show only: nothing done'}
+          </button>
+        </div>
+      )}
+
       {/* Incomplete items notifications (checklists tab only) */}
       {tab === 'checklists' && showNotifications && notifications.length > 0 && (
         <div className="mb-6 space-y-3">
@@ -178,8 +191,14 @@ export default function ChecklistHistory() {
         completions.length === 0 ? (
           <EmptyState icon={CheckSquare} title="No completed checklists" description="Checklist completions will appear here" />
         ) : (
+          (() => {
+            const filtered = completions.filter(c => (!dateFilter || c.completion_date === dateFilter) && (!nothingDoneOnly || ((c.completed_items || []).length > 0 && (c.completed_items || []).every(i => !i.checked))));
+            if (filtered.length === 0) {
+              return <EmptyState icon={CheckSquare} title={nothingDoneOnly ? 'No checklists where nothing was done' : 'No completed checklists'} description={nothingDoneOnly ? 'No assigned checklists were closed with zero items checked off.' : 'Checklist completions will appear here'} />;
+            }
+            return (
           <div className="space-y-3">
-            {completions.filter(c => !dateFilter || c.completion_date === dateFilter).map(c => (
+            {filtered.map(c => (
               <Card key={c.id} className="border-0 shadow-sm hover:shadow-md transition-all cursor-pointer" onClick={() => openDetail(c)}>
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
@@ -223,10 +242,12 @@ export default function ChecklistHistory() {
                 </CardContent>
               </Card>
             ))}
-          </div>
-        )
-      ) : (
-        /* Tasks History Tab */
+            </div>
+            );
+            })()
+            )
+            ) : (
+            /* Tasks History Tab */
         taskHistory.length === 0 ? (
           <EmptyState icon={ClipboardList} title="No task history" description="Completed, cancelled, and expired tasks will appear here" />
         ) : (
