@@ -143,14 +143,18 @@ export default function Checklists() {
 
   // Admins/super_admins see all users; managers see only teammates (users on same teams)
   const allUsers = useMemo(() => {
+    let scoped = allUsersRaw;
     if (!userLoading && isManager && !isAdmin && !isSuperAdmin) {
       const myTeams = teams.filter(t => t.member_emails?.includes(user?.email));
-      if (myTeams.length === 0) return allUsersRaw; // fallback: no teams configured yet
-      const myTeamEmails = new Set(myTeams.flatMap(t => t.member_emails || []));
-      const filtered = allUsersRaw.filter(u => myTeamEmails.has(u.email));
-      return filtered.length > 0 ? filtered : allUsersRaw;
+      if (myTeams.length === 0) scoped = allUsersRaw; // fallback: no teams configured yet
+      else {
+        const myTeamEmails = new Set(myTeams.flatMap(t => t.member_emails || []));
+        const filtered = allUsersRaw.filter(u => myTeamEmails.has(u.email));
+        scoped = filtered.length > 0 ? filtered : allUsersRaw;
+      }
     }
-    return allUsersRaw;
+    // Archived users can't be assigned to checklists
+    return scoped.filter(u => !u.is_archived);
   }, [allUsersRaw, userLoading, isManager, isAdmin, isSuperAdmin, teams, user]);
 
   const myTeamIds = useMemo(() => {

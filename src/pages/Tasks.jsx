@@ -135,9 +135,10 @@ export default function Tasks() {
     ? teams.filter(t => myTeamIds.has(t.id))
     : teams;
 
-  const assignableUsers = (!userLoading && isManager && !isAdmin && !isSuperAdmin)
+  // Archived users can't be assigned to tasks
+  const assignableUsers = ((!userLoading && isManager && !isAdmin && !isSuperAdmin)
     ? (managedTeamMemberEmails.size > 0 ? users.filter(u => managedTeamMemberEmails.has(u.email)) : users)
-    : users;
+    : users).filter(u => !u.is_archived);
 
   // Recurring definitions only live on the Recurring tab. The active lists show each day's generated
   // copy, which is closed as not-done at midnight; the definition keeps scheduling the next one.
