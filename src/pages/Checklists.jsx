@@ -1591,6 +1591,8 @@ export default function Checklists() {
             </>
             )}
 
+            {templateToUse?.checklist_type !== 'training' && (
+            <>
             {/* Due Date (one-time checklists only; recurring schedules use a start date below) */}
             {useForm.recurrence_type === 'once' && (
               <div className="space-y-2">
@@ -1752,6 +1754,12 @@ export default function Checklists() {
                 </div>
               )}
             </div>
+            </>
+            )}
+
+            {templateToUse?.checklist_type === 'training' && (
+              <p className="text-xs text-slate-500">Training checklists have no due date or recurrence — they stay open until the trainee completes every item.</p>
+            )}
           </div>
 
           <DialogFooter>
@@ -1773,12 +1781,12 @@ export default function Checklists() {
                   trainee_name: isTrainingAssign ? useForm.trainee_name : null,
                   trainer_emails: isTrainingAssign ? useForm.trainer_emails : [],
                   trainer_names: isTrainingAssign ? useForm.trainer_names : [],
-                  due_date: useForm.recurrence_type === 'once' ? (useForm.due_date || undefined) : undefined,
-                  start_date: useForm.recurrence_type === 'once' ? null : (useForm.start_date || null),
-                  due_time: useForm.due_time || '21:00',
-                  visible_time: useForm.visible_immediately ? null : (useForm.visible_time || null),
-                  visible_day_offset: useForm.visible_immediately ? 0 : (useForm.visible_day_offset || 0),
-                  recurrence_type: useForm.recurrence_type,
+                  due_date: isTrainingAssign ? undefined : (useForm.recurrence_type === 'once' ? (useForm.due_date || undefined) : undefined),
+                  start_date: isTrainingAssign ? null : (useForm.recurrence_type === 'once' ? null : (useForm.start_date || null)),
+                  due_time: isTrainingAssign ? null : (useForm.due_time || '21:00'),
+                  visible_time: isTrainingAssign ? null : (useForm.visible_immediately ? null : (useForm.visible_time || null)),
+                  visible_day_offset: isTrainingAssign ? 0 : (useForm.visible_immediately ? 0 : (useForm.visible_day_offset || 0)),
+                  recurrence_type: isTrainingAssign ? 'once' : useForm.recurrence_type,
                   recurrence_days_of_week: useForm.recurrence_type === 'specific_days' ? useForm.recurrence_days_of_week : [],
                   recurrence_day_of_month: (useForm.recurrence_type === 'monthly' || useForm.recurrence_type === 'every_x_months') ? useForm.recurrence_day_of_month : undefined,
                   recurrence_interval_months: useForm.recurrence_type === 'every_x_months' ? useForm.recurrence_interval_months : undefined,
