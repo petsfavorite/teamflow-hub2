@@ -116,6 +116,7 @@ export default function PreliminaryReportDialog({ pet, visit, open, onClose }) {
                                 <table className="w-full text-sm border border-stone-200 rounded-xl overflow-hidden">
                                     <thead className="bg-stone-50">
                                         <tr>
+                                            <th className="text-left px-3 py-2 text-stone-500 font-medium">Date</th>
                                             <th className="text-left px-3 py-2 text-stone-500 font-medium">Time</th>
                                             <th className="text-left px-3 py-2 text-stone-500 font-medium">Activity</th>
                                             <th className="text-left px-3 py-2 text-stone-500 font-medium">Notes</th>
@@ -124,6 +125,7 @@ export default function PreliminaryReportDialog({ pet, visit, open, onClose }) {
                                     <tbody>
                                         {visit.care_log.map((log, i) => (
                                             <tr key={i} className="border-t border-stone-100">
+                                                <td className="px-3 py-2 text-stone-500">{log.date ? moment(log.date).format('MMM D, YYYY') : '—'}</td>
                                                 <td className="px-3 py-2 text-stone-500">{log.time}</td>
                                                 <td className="px-3 py-2 font-medium text-stone-800">{log.activity}</td>
                                                 <td className="px-3 py-2 text-stone-500">{log.notes || '—'}</td>

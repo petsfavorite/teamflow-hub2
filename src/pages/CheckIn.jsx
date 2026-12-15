@@ -110,8 +110,9 @@ export default function CheckIn() {
                     status: 'checked_in',
                     care_log: [{
                         time: moment().format('h:mm A'),
+                        date: moment().format('YYYY-MM-DD'),
                         activity: 'Check In',
-                        notes: `${selectedPet.name} checked in for ${visitData.visit_type === 'boarding' ? 'boarding' : 'play camp'}`
+                        notes: `${selectedPet.name} checked in for ${visitData.visit_type === 'boarding' ? 'boarding' : 'play camp'} at Lobby`
                     }],
                     picture_sent: false,
                     ...visitData

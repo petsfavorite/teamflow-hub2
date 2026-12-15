@@ -135,9 +135,14 @@ export function buildVisitReportPdf(pet, visit) {
     if ((visit.care_log || []).length > 0) {
         text('Activity Log', { size: 11, bold: true, gap: 2 });
         table(
-            ['Time', 'Activity', 'Notes'],
-            visit.care_log.map(l => [l.time, l.activity, l.notes]),
-            [2, 4, 4]
+            ['Date', 'Time', 'Activity', 'Notes'],
+            visit.care_log.map(l => [
+                l.date ? moment(l.date).format('MMM D, YYYY') : '',
+                l.time || '',
+                l.activity,
+                l.notes,
+            ]),
+            [3, 2, 4, 4]
         );
     }
 
